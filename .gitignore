@@ -6,6 +6,7 @@ dist/
 api/config.php
 api/config.local.php
 *.sql
+!api/schema.sql
 *.sqlite
 *.sqlite3
 *.log
