@@ -224,3 +224,32 @@ CREATE TABLE IF NOT EXISTS obs_scene_keys (
     UNIQUE KEY idx_obs_token (token_hash),
     KEY idx_obs_owner (owner_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bot API: токены ботов. Хранится только SHA-256 дайджест, plaintext — один раз при выдаче.
+CREATE TABLE IF NOT EXISTS bot_tokens (
+    id VARCHAR(32) NOT NULL PRIMARY KEY,
+    label VARCHAR(120) NOT NULL DEFAULT '',
+    kind VARCHAR(16) NOT NULL DEFAULT 'generic',
+    token_hash CHAR(64) NOT NULL,
+    scopes VARCHAR(191) NOT NULL DEFAULT 'read',
+    owner_id VARCHAR(32) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL,
+    expires_at DATETIME NULL DEFAULT NULL,
+    revoked_at DATETIME NULL DEFAULT NULL,
+    last_used_at DATETIME NULL DEFAULT NULL,
+    UNIQUE KEY idx_bot_hash (token_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bot API: внешние личности (telegram/discord/…), привязанные к игроку лиги.
+CREATE TABLE IF NOT EXISTS bot_links (
+    id VARCHAR(32) NOT NULL PRIMARY KEY,
+    provider VARCHAR(16) NOT NULL,
+    external_id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(32) NOT NULL,
+    username VARCHAR(64) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE KEY idx_bot_ext (provider, external_id),
+    UNIQUE KEY idx_bot_user (provider, user_id),
+    KEY idx_bot_links_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

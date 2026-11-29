@@ -15,7 +15,7 @@ header('X-Content-Type-Options: nosniff');
 
 final class ApiError extends Exception
 {
-    public function __construct(public int $status, string $msg)
+    public function __construct(public int $status, string $msg, public ?string $slug = null)
     {
         parent::__construct($msg);
     }
@@ -78,6 +78,7 @@ require __DIR__ . '/ratelimit.php';
 require __DIR__ . '/features.php';
 require __DIR__ . '/features2.php';
 require __DIR__ . '/obs-keys.php';
+require __DIR__ . '/bot.php';
 
 function now(): string
 {
@@ -838,7 +839,7 @@ if (PHP_SAPI === 'cli' && ($argv[1] ?? '') === 'fix-mmr') {
 }
 
 // php index.php cron | failover-watch | notify-test (features.php)
-if (PHP_SAPI === 'cli' && fxCli($argv)) exit;
+if (PHP_SAPI === 'cli' && (botCli($argv) || fxCli($argv))) exit;
 
 $r = $_GET['r'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
@@ -847,6 +848,7 @@ try {
     throttle("$method $r");
     // резервный сервер: данные приходят с основного каждую минуту, запись здесь потерялась бы
     if (readonlyMode() && ($method !== 'GET' || in_array($r, ['steamlogin', 'steamcb'], true))) fail(503, 'Сайт временно работает на резервном сервере в режиме только чтения. Попробуйте позже.');
+    if (str_starts_with($r, 'bot/')) botRoute($method, $r);
     switch ("$method $r") {
         case 'GET db':
             ok(docRead() + (readonlyMode() ? ['readonly' => true] : []));
@@ -1453,7 +1455,9 @@ try {
     }
 } catch (ApiError $e) {
     http_response_code($e->status);
-    echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    $res = ['error' => $e->getMessage()];
+    if ($e->slug !== null) $res['code'] = $e->slug;
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
     error_log('cup api: ' . $e);
     http_response_code(500);

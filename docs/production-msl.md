@@ -7,6 +7,11 @@
 - Runtime data: `/var/www/cup-data`
 - Full pre-change backup: `/var/backups/msl-20261117T062324Z`
 
+## Bot API
+- Контракт: `docs/bot-api.md`, машинная версия: `docs/bot-api.llms.txt`.
+- `scripts/deploy-msl.sh` сам выкладывает `api/` из чекаута (конфиги `api/config*.php` остаются с живого сервера) и после переключения прогоняет `php api/migrate.php`; при ошибке миграции — автооткат.
+- Токен бота: `php api/index.php bot-token-create --label="..." --kind=telegram --scopes=read,register,apply --days=365`.
+
 ## Verify
 ```bash
 cd /opt/cup-worktrees/msl-redesign

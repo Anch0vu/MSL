@@ -1,0 +1,116 @@
+# MSL BOT API v1 — machine contract
+BASE=https://cup.rut-miit.su/api/?r=bot/v1/
+PROTO=HTTP/1.1+ JSON UTF-8; request Content-Type: application/json; responses Cache-Control:no-store
+SOURCE=api/bot.php ; DOCS=docs/bot-api.md ; SCHEMA=api/schema.sql(bot_tokens,bot_links)
+
+## AUTH
+header Authorization: Bearer <token>   # token prefix mlb_, minted on host: php api/index.php bot-token-create
+alt header X-Msl-Token: <token>
+participant header X-Msl-User: <provider>:<externalId>
+provider ∈ {telegram,discord,vk,generic}
+externalId regex ^[A-Za-z0-9_.:-]{1,64}$
+scopes ∈ {read,register,apply,*}; token scopes checked per route (map in B section)
+401 if token missing/unknown; 403 if revoked|expired|scope_denied; 429 if per-token bucket exceeded (burst 300, 5 rps)
+
+## ERROR SHAPE
+{"error":string_human,"code":machine_slug}   # HTTP status carries class
+codes:
+ 400 invalid_json
+ 401 missing_token|bad_token|not_linked|bad_credentials
+ 403 revoked|expired|scope_denied|banned|registration_closed
+ 404 unknown_route|not_found
+ 409 already_linked|identity_taken|login_taken
+ 410 code_expired
+ 422 bad_identity|bad_login|bad_password|discord_required
+ 429 rate_limited
+ 500 internal (server log 'cup api: ...')
+ 503 not_migrated|registration_closed
+readonly_mode: all POST → 503
+
+## OBJECTS
+user(publicUser) = {id,login,name,nick,orgId,contact,discord,position,mmr,avatar,steam,rankTier,dotaMmr,dotaName,games[],links[],badges[],role,banned,tg(bool),createdAt(iso8601)}
+participant = {ref:"provider:externalId",provider,externalId,username}
+application = {id,kind:team|organization|player,status:pending|approved|declined,createdAt,tournamentId,contact,faculty,orgId,userId,comment,note,decidedAt,team:{name,tag},players:[{nick,role,twitch,discord?}],captain,nick,role,twitch}
+tournament = {id,name,short,game,status,startDate,endDate,format,prize,maxTeams,registered(int),registrationOpen(bool),url}
+team = {id,name,tag,orgId,tournaments:[tournamentId]}
+match = {id,tournamentId,stage,title,teamA:{id,name},teamB:{id,name},bo,status,score:{a:int|null,b:int|null},startAt:iso8601|null,url}
+ping = {ok:true,api:"msl-bot",version:"1",serverTime,site,token:{id,kind,scopes[]},providers[]}
+
+## ENDPOINTS  (path after BASE; query appended with &, e.g. ...?r=bot/v1/matches&limit=20)
+GET ping
+  scope:read; resp:ping
+GET tournaments
+  scope:read; resp:{tournaments:[tournament],registrationOpen:bool,registrationUrl}
+GET teams
+  scope:read; resp:{teams:[team]}
+GET matches
+  scope:read; query:tournamentId?,status?∈{scheduled,live,finished},after?(unix sec, default now-7d),limit?(1..200 default50)
+  resp:{matches:[match]}; sorted startAt asc, null last
+POST accounts/register
+  scope:register; header:X-Msl-User NOT required; body:
+    provider!  externalId!  username?  login!(3..24 ^[a-z0-9_.-]$, lowercased)  password!(8..128)
+    name?(<=60 default=username)  discord?(<=64)  takeover?(bool)
+  effect: users INSERT + bot_links INSERT in one txn; telegram numeric externalId → users.tg_chat=externalId (previous owner of that chat cleared)
+  resp 200:{ok:true,user,participant}
+  err:409 already_linked(→use accounts/link) |409 login_taken |422 bad_* |503 registration_closed(>5000 users)
+POST accounts/link
+  scope:register; body mode A: provider! externalId! username? login! password! [takeover?]
+  body mode B (telegram only): provider="telegram" externalId! code! [username?] ; code = one-time code from site cabinet (kv tglink:<code>, consumed)
+  rule: one bot_link per (provider,user); existing different provider identity replaced; identity owned by another user →409 identity_taken unless takeover:true (then moved)
+  resp 200:{ok:true,user,participant}
+  err:401 bad_credentials |403 banned |410 code_expired |409 identity_taken
+POST accounts/unlink
+  scope:register; header:X-Msl-User! ; no body
+  effect: bot_links DELETE + users.tg_chat cleared if it pointed at this chat
+  resp:{ok:true} ; err:404 not_linked
+GET me
+  scope:read; header:X-Msl-User!; resp:{user,participant,teams:[team],applications:[application<=50],registrationOpen}
+POST applications
+  scope:apply; header:X-Msl-User!; body:
+    kind?=team|organization|player(default team)  tournamentId?  contact?(<=120, default '@'+username or login)
+    discord?(<=64, written to profile before check)  comment?(<=500)  faculty?(<=80)  orgId?
+    team form: team:{name!<=60,tag!<=4} players:[{nick!<=32,role?<=32,twitch?<=40,discord?<=40}](1..8) captain?<=32(default first nick)
+    organization form: organization:{name!<=120,short!<=24,kind?∈{institute,club,department,other},description?<=500,site?<=200}
+    player form: nick!<=32 role?<=32 twitch?<=40 course?0..9
+  precheck: profile.discord must be non-empty →422 discord_required
+  effect: applications INSERT; if site setting autoApprove!=false → applyApplication(strict) creates team/player/org and sets status=approved
+  resp:{ok:true,id,status:"pending"|"approved",auto?:true,teamId?|orgId?}
+  err:403 registration_closed |422 discord_required |503 pending queue >500
+GET applications
+  scope:read; header:X-Msl-User!; resp:{applications:[application<=50 newest first]}
+GET application&id=<app-id>
+  scope:read; header:X-Msl-User!; resp:{application}; err:404 not_found (own rows only)
+
+## INVARIANTS
+- registration, linking, applications reuse site storage: a bot-created account/team is identical to one created on site.
+- one (provider,user) link; one (provider,externalId) link; second insert with different user needs takeover:true.
+- telegram link sets users.tg_chat (site reminders go to that chat); unlink and takeover clear stale chat id.
+- tournaments[].registrationOpen=false if global registration closed or tournament.status=="finished".
+- applications visible to a bot only for the participant in X-Msl-User.
+- last_used_at updates at most once per 60s; token plaintext shown once at mint (sha256 persisted).
+- unknown path under bot/v1 →404 unknown_route; methods other than listed →404 unknown_route.
+
+## FLOWS
+telegram_start(chat_id,username):
+  GET me X-Msl-User:telegram:<chat_id>
+   200 → menu
+   401 not_linked → ask credentials →
+     has site account: POST accounts/link {provider:"telegram",externalId:id,login,password}
+     else: POST accounts/register {provider:"telegram",externalId:id,username,login,password}
+  store id; then per-request header X-Msl-User:telegram:<id>
+telegram_link_by_code(code): POST accounts/link {provider:"telegram",externalId:id,code}
+discord_slash(user_id,username): same with provider:"discord"; defer interaction if >3s
+team_registration:
+  1 GET tournaments → pick registrationOpen:true (use registrationUrl for site)
+  2 POST applications {kind:"team",tournamentId,team:{name,tag},players:[...],captain,discord}
+  3 status approved → show tournament.url ; pending → "заявка у организатора"
+
+## OPS
+install_once: cd /var/www/cup && php api/migrate.php      # creates bot_tokens, bot_links; before it API returns 503 not_migrated
+mint:   php api/index.php bot-token-create --label="<name>" --kind=telegram|discord|vk|generic --scopes=read,register,apply --days=365 [--owner=<user-id>]
+list:   php api/index.php bot-token-list
+revoke: php api/index.php bot-token-revoke --id=<bot-id>
+config knobs (api/config.php): bot_register_limit_per_10min=20, bot_link_limit_per_10min=60, bot_apply_limit_per_10min=30
+
+## VERSIONING
+v1 stable; additive response fields allowed; breaking changes only under bot/v2/.
