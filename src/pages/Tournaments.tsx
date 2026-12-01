@@ -1,5 +1,6 @@
+import { useMemo, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
-import { tourGame } from '../lib/games'
+import { GAMES, tourGame } from '../lib/games'
 import { Bracket } from '../components/Bracket'
 import { UniBracket } from '../components/UniBracket'
 import { GroupTables } from '../components/GroupTable'
@@ -54,14 +55,29 @@ export function TournamentCard({ t }: { t: Tournament }) {
 
 export function Tournaments() {
   const { db } = useDB()
+  const [gameFilter, setGameFilter] = useState('all')
+  const gameIds = useMemo(() => [...new Set(db.tournaments.map((t) => t.game || 'unspecified'))], [db.tournaments])
+  const gameLabel = (id: string) => id === 'unspecified' ? 'Без дисциплины' : GAMES.find((g) => g.id === id)?.name ?? id
+  const filtered = gameFilter === 'all' ? db.tournaments : db.tournaments.filter((t) => (t.game || 'unspecified') === gameFilter)
   const groups: [string, Tournament[]][] = [
-    ['Идут', db.tournaments.filter((t) => t.status === 'live')],
-    ['Регистрация и анонсы', db.tournaments.filter((t) => t.status === 'registration' || t.status === 'upcoming')],
-    ['Завершённые', db.tournaments.filter((t) => t.status === 'finished')],
+    ['Идут', filtered.filter((t) => t.status === 'live')],
+    ['Регистрация и анонсы', filtered.filter((t) => t.status === 'registration' || t.status === 'upcoming')],
+    ['Завершённые', filtered.filter((t) => t.status === 'finished')],
   ]
   return (
     <div className="wrap page">
       <h1 className="page-title">Турниры</h1>
+      {gameIds.length > 1 && (
+        <div className="league-game-filter" aria-label="Фильтр по дисциплине">
+          <span>Дисциплина</span>
+          <div className="seg" role="group" aria-label="Выбрать дисциплину">
+            <button className={gameFilter === 'all' ? 'on' : ''} aria-pressed={gameFilter === 'all'} onClick={() => setGameFilter('all')}>Все игры</button>
+            {gameIds.map((id) => (
+              <button key={id} className={gameFilter === id ? 'on' : ''} aria-pressed={gameFilter === id} onClick={() => setGameFilter(id)}>{gameLabel(id)}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {groups.map(([title, list]) =>
         list.length ? (
           <section key={title}>
@@ -74,6 +90,7 @@ export function Tournaments() {
           </section>
         ) : null,
       )}
+      {!filtered.length && <Empty>Турниров по этой дисциплине пока нет</Empty>}
     </div>
   )
 }

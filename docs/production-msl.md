@@ -26,6 +26,25 @@ bash /opt/cup-worktrees/msl-redesign/scripts/deploy-msl.sh
 bash /opt/cup-worktrees/msl-redesign/scripts/smoke-msl.sh
 ```
 
+## GitHub Actions on HM
+
+Production deploys run from the HM self-hosted runner. The workflow is
+`.github/workflows/deploy-msl.yml`; pushes to `main` and manual runs build,
+test, deploy atomically, and execute the production smoke test.
+
+The runner must be registered once with the repository using the label
+`msl-hm` (the registration token is short-lived and must not be committed):
+
+```bash
+sudo /opt/msl-runner/register.sh '<ONE_TIME_GITHUB_RUNNER_TOKEN>'
+```
+
+Verify it is online before merging a release:
+
+```bash
+systemctl status actions.runner.Anch0vu-MSL.HM.service --no-pager
+```
+
 ## Roll back
 Read the exact previous directory from `/var/www/.cup-last-rollback`, then:
 ```bash

@@ -144,16 +144,21 @@ function MapsPanel({ maps, a, b }: { maps: { name: string; a: number; b: number 
 export function Matches() {
   const { db } = useDB()
   const all = allMatches(db)
-  const [tab, setTab] = useState<'upcoming' | 'results'>('upcoming')
   const live = all.filter((m) => m.status === 'live')
+  const [tab, setTab] = useState<'live' | 'upcoming' | 'results'>(() => live.length ? 'live' : 'upcoming')
   const list =
-    tab === 'upcoming'
-      ? [...live, ...all.filter((m) => m.status === 'scheduled').sort(byDate)]
-      : all.filter((m) => m.status === 'finished').sort(byDate).reverse()
+    tab === 'live'
+      ? live
+      : tab === 'upcoming'
+        ? all.filter((m) => m.status === 'scheduled').sort(byDate)
+        : all.filter((m) => m.status === 'finished').sort(byDate).reverse()
   return (
     <div className="wrap page">
       <h1 className="page-title">Матчи</h1>
       <div className="seg">
+        <button className={tab === 'live' ? 'on' : ''} onClick={() => setTab('live')}>
+          В эфире {live.length ? `(${live.length})` : ''}
+        </button>
         <button className={tab === 'upcoming' ? 'on' : ''} onClick={() => setTab('upcoming')}>
           Предстоящие
         </button>

@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Empty, TeamLogo } from '../components/ui'
 import { useDB } from '../lib/data'
@@ -13,14 +14,36 @@ export const orgKindLabel: Record<OrgKind, string> = {
 export function Orgs() {
   const { db } = useDB()
   const orgs = db.orgs ?? []
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState<'all' | OrgKind>('all')
+  const visible = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase('ru-RU')
+    return orgs.filter((o) => (kind === 'all' || o.kind === kind) && (!q || `${o.name} ${o.short ?? ''}`.toLocaleLowerCase('ru-RU').includes(q)))
+  }, [kind, orgs, query])
   return (
     <div className="wrap page">
       <h1 className="page-title">Организации</h1>
+      {orgs.length > 0 && (
+        <div className="org-directory-tools">
+          <label className="org-search">
+            <span>Найти вуз, клуб или кафедру</span>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Например, МИИТ" />
+          </label>
+          <div className="seg" role="group" aria-label="Тип организации">
+            <button className={kind === 'all' ? 'on' : ''} onClick={() => setKind('all')}>Все</button>
+            {(Object.keys(orgKindLabel) as OrgKind[]).map((k) => (
+              <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{orgKindLabel[k]}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {orgs.length === 0 ? (
         <Empty>Организаций пока нет</Empty>
+      ) : visible.length === 0 ? (
+        <Empty>Поиск не нашёл организации</Empty>
       ) : (
         <div className="team-grid">
-          {orgs.map((o) => (
+          {visible.map((o) => (
             <Link key={o.id} to={`/orgs/${o.id}`} className="team-card">
               <b>{o.short || o.name}</b>
               <small>

@@ -331,6 +331,16 @@ body::before {
 .fill i { background: var(--msl-red); }
 .seg button { border-radius: 0; }
 .seg button.on { background: var(--msl-red); }
+.league-game-filter { display:grid; gap:9px; margin:-8px 0 28px; }
+.league-game-filter>span { color:var(--muted); font:800 10px/1 monospace; letter-spacing:.12em; text-transform:uppercase; }
+.league-game-filter .seg { display:flex; width:max-content; max-width:100%; overflow-x:auto; scrollbar-width:thin; }
+.league-game-filter .seg button { flex:none; white-space:nowrap; }
+.org-directory-tools { display:grid; gap:12px; margin:-4px 0 26px; }
+.org-search { display:grid; gap:7px; }
+.org-search span { color:var(--muted); font:800 10px/1 monospace; letter-spacing:.12em; text-transform:uppercase; }
+.org-search input { width:min(100%,520px); min-height:44px; padding:10px 13px; }
+.org-directory-tools>.seg { display:flex; width:max-content; max-width:100%; overflow-x:auto; }
+.org-directory-tools>.seg button { flex:none; white-space:nowrap; }
 
 .section-head h2,.page-title,.t-head h1,.profile-head h1,.article h1 {
   text-transform: uppercase;
@@ -460,6 +470,7 @@ html[data-theme='light'] .current-tour-strip>a:hover { color:#fff; }
   .uni-strip { left: 28px; bottom: 30px; flex-wrap: wrap; right: 28px; }
 }
 @media(max-width:680px) {
+  .league-game-filter { margin-top:-4px; }
   body::before { opacity: .07; }
   .header-in { height: 64px; }
   .brand-mark { width: 36px; height: 36px; }
