@@ -203,7 +203,7 @@ export function Layout() {
             ) : (
               <Link to="/account">Войти</Link>
             ))}
-            <Link to="/league">Организатору</Link>
+            <Link to="/admin">Организатору</Link>
             <Link to="/register" className="btn btn-accent motion-magnetic">
               Подать заявку
             </Link>
