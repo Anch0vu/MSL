@@ -64,6 +64,7 @@ export function Home() {
               <div className="arena-actions">
                 <Link className="btn btn-accent motion-magnetic" to="/tournaments">Открыть сезон</Link>
                 <Link className="arena-text-link" to="/register">Подать заявку →</Link>
+                <Link className="arena-text-link arena-partner-link" to="/partners">Стать партнёром →</Link>
               </div>
             </div>
             <div className="brand-art arena-brand-art" aria-hidden>
@@ -232,7 +233,7 @@ export function Home() {
         </section>
 
         <section className="arena-section arena-partners">
-          <SectionHead title="Партнёры" />
+          <SectionHead title="Партнёры" link="/partners" linkText="Стать партнёром" />
           <PartnerStrip />
         </section>
 
