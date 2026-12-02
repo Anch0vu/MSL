@@ -56,7 +56,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="cookies" element={<Cookies />} />
             <Route path="orgs" element={<Orgs />} />
             <Route path="league" element={<League />} />
-            <Route path="partners" element={<Partners />} />
+            <Route path="partners/*" element={<Partners />} />
             <Route path="orgs/:id" element={<OrgPage />} />
             <Route path="account" element={<Account />} />
             <Route path="my" element={<MyMatches />} />
@@ -75,5 +75,5 @@ createRoot(document.getElementById('root')!).render(
 
 // PWA: установка на телефон и просмотр последней загруженной сетки без сети (public/sw.js)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => undefined))
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=20261202').catch(() => undefined))
 }
